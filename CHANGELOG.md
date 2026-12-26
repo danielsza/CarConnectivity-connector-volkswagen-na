@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.0.3](https://github.com/danielsza/CarConnectivity-connector-volkswagen-na/compare/v1.0.2...v1.0.3) (2026-12-26)
+
+
+### Reverts
+
+* Revert "fix: read and write the climate target temperature in Celsius for Canadian accounts" ([3817ae5](https://github.com/danielsza/CarConnectivity-connector-volkswagen-na/commit/3817ae5149669f6813e69ccce42512dd48dfb6a3))
+
 ## [1.0.2](https://github.com/danielsza/CarConnectivity-connector-volkswagen-na/compare/v1.0.1...v1.0.2) (2026-12-26)
 
 
