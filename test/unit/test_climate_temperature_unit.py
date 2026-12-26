@@ -1,13 +1,13 @@
 """A Celsius market reads and writes the climate target temperature in Celsius.
 
-VW keeps the target temperature in 0.5 °C steps and translates it to Fahrenheit with its own table. The same car,
-asked twice in a row (2025 ID. Buzz, Canadian endpoint)::
+VW translates the target temperature between Celsius and Fahrenheit with its own table, one degree Fahrenheit per
+half degree Celsius. The same car, asked twice in a row (2025 ID. Buzz, Canadian endpoint)::
 
     GET .../climate/summary                    -> {"temperature": 77.0, "unit": "fahrenheit"}
     GET .../climate/summary?tempUnit=celsius   -> {"temperature": 24.5, "unit": "celsius"}
 
-Converted with the exact formula, 77 °F reads as 25.0 °C, and a request for 23 °C goes out as 73.5 °F, which is not a
-step of that table. Neither direction lands on the value in the car.
+Converted with the exact formula, 77 °F reads as 25.0 °C where VW's Celsius view and the myVW app say 24.5, and a
+request for 23 °C goes out as 73.5 °F, which is not a step of that table.
 """
 
 import copy
