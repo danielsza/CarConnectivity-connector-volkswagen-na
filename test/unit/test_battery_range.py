@@ -2,8 +2,9 @@
 
 The vehicle status (``/rvs/v1/vehicle/<id>``) and the battery status of the charge summary
 (``/ev/v1/vehicle/<id>/charge/summary``) each carry a range. The car and the myVW app show the one from the battery
-status; the one in the vehicle status lags behind it. The payloads below are trimmed copies of what a 2025 ID. Buzz and
-a 2024 Atlas return on the Canadian endpoint.
+status; the one in the vehicle status can be stale (the ID. Buzz below reported the same 243 km for six months, at any
+state of charge). The payloads are trimmed copies of what a 2025 ID. Buzz and a 2024 Atlas return on the Canadian
+endpoint.
 """
 
 import copy
@@ -109,6 +110,7 @@ class Harness:
         self.vehicle_status = copy.deepcopy(VEHICLE_STATUS_EV if vehicle_status is None else vehicle_status)
         self.climate_summary = copy.deepcopy(CLIMATE_SUMMARY)
         self.charge_summary = copy.deepcopy(CHARGE_SUMMARY if charge_summary is None else charge_summary)
+        self.climate_summary_error = None  # raised instead of answering: the update ends before the charge summary
         self.charge_summary_error = None
         self.published = []  # every range the connector wrote, in order
 
@@ -136,6 +138,8 @@ class Harness:
 
     def _fetch_data(self, url, session, **_):
         if url.endswith("/climate/summary"):
+            if self.climate_summary_error is not None:
+                raise self.climate_summary_error
             return {"data": copy.deepcopy(self.climate_summary)}
         if url.endswith("/charge/summary"):
             if self.charge_summary_error is not None:
@@ -184,23 +188,71 @@ class BatteryRangeTests(unittest.TestCase):
             self.assertEqual(harness.poll().range.value, 243)
             self.assertEqual(harness.vehicle.drives.total_range.value, 243)
 
+    def test_battery_status_takes_over_once_it_has_a_range(self):
+        charge_summary = copy.deepcopy(CHARGE_SUMMARY)
+        del charge_summary["batteryStatus"]["cruisingRange"]
+        harness = Harness(charge_summary=charge_summary)
+        self.assertEqual(harness.poll().range.value, 243)
+        harness.charge_summary = copy.deepcopy(CHARGE_SUMMARY)
+        self.assertEqual(harness.poll().range.value, 221)
+        self.assertEqual(harness.poll().range.value, 221)
+        self.assertEqual(harness.published, [243, 221, 221])  # the vehicle status range is not written again
+
+    def test_battery_range_is_kept_when_the_battery_status_loses_it(self):
+        for battery_status in ({"carCapturedTimestamp": 1798234962000, "currentSOCPct": 70}, None):
+            harness = Harness()
+            harness.poll()
+            harness.charge_summary["batteryStatus"] = battery_status
+            self.assertEqual(harness.poll().range.value, 221)
+            self.assertEqual(harness.vehicle.drives.total_range.value, 221)
+            self.assertEqual(set(harness.published), {221})
+
     def test_failed_battery_status_keeps_the_last_good_range(self):
         harness = Harness()
         harness.poll()
         harness.charge_summary["batteryStatus"].update(status="FAILURE", cruisingRange={"engineType": "electric", "range": 0})
         self.assertEqual(harness.poll().range.value, 221)
+        self.assertEqual(set(harness.published), {221})
 
-    def test_vehicle_status_range_is_used_while_the_charge_summary_fails(self):
+    def test_failed_battery_status_is_no_range_for_a_new_vehicle(self):
+        charge_summary = copy.deepcopy(CHARGE_SUMMARY)
+        charge_summary["batteryStatus"].update(status="FAILURE", cruisingRange={"engineType": "electric", "range": 0})
+        harness = Harness(charge_summary=charge_summary)
+        self.assertEqual(harness.poll().range.value, 243)
+        harness.charge_summary = copy.deepcopy(CHARGE_SUMMARY)
+        self.assertEqual(harness.poll().range.value, 221)
+
+    def test_battery_range_is_kept_while_the_charge_summary_fails(self):
         harness = Harness()
         harness.poll()
         harness.charge_summary_error = APIError("charge summary unavailable")
-        with self.assertRaises(APIError):
-            harness.poll()
-        with self.assertRaises(APIError):
-            harness.poll()
-        self.assertEqual(harness.vehicle.drives.drives["primary"].range.value, 243)
+        for _ in range(3):
+            with self.assertRaises(APIError):
+                harness.poll()
+            self.assertEqual(harness.vehicle.drives.drives["primary"].range.value, 221)
         harness.charge_summary_error = None
+        harness.charge_summary["batteryStatus"]["cruisingRange"]["range"] = 198
+        self.assertEqual(harness.poll().range.value, 198)
+        self.assertEqual(harness.published, [221, 198])
+
+    def test_interrupted_update_never_publishes_the_vehicle_status_range(self):
+        # An update that ends before the charge summary (here: the climate summary fails) must not let the stale range
+        # through, neither on the first update after the start nor later.
+        harness = Harness()
+        harness.climate_summary_error = APIError("climate summary unavailable")
+        for _ in range(2):
+            with self.assertRaises(APIError):
+                harness.poll()
+            self.assertIsNone(harness.vehicle.drives.drives["primary"].range.value)
+        harness.climate_summary_error = None
         self.assertEqual(harness.poll().range.value, 221)
+        harness.climate_summary_error = APIError("climate summary unavailable")
+        for _ in range(2):
+            with self.assertRaises(APIError):
+                harness.poll()
+        harness.climate_summary_error = None
+        self.assertEqual(harness.poll().range.value, 221)
+        self.assertEqual(set(harness.published), {221})
 
     def test_combustion_vehicle_still_uses_the_vehicle_status(self):
         harness = Harness(vehicle_status=VEHICLE_STATUS_COMBUSTION)

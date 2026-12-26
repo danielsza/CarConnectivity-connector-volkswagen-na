@@ -840,13 +840,14 @@ class Connector(BaseConnector):
                 else:
                     status_range = None
                     status_range_unit = Length.KM
-                if self._is_battery_electric(vehicle) and vehicle.battery_range_available:
+                if self._is_battery_electric(vehicle):
                     # For a battery electric vehicle the range the car and the myVW app show comes with the battery
-                    # status of the charge summary fetched further down; cruiseRange lags behind it (by 22 km on an
-                    # ID. Buzz parked in the cold). Hold this one back as the fallback instead of publishing it first,
-                    # and trust the battery status again only once it has delivered.
-                    held_back_range = (status_range, captured_at, status_range_unit)
-                    vehicle.battery_range_available = False
+                    # status of the charge summary fetched further down. cruiseRange can be stale for these vehicles
+                    # (an ID. Buzz reported the same 243 km for six months while its state of charge moved between
+                    # 9 % and 100 %), so it is only the fallback for a vehicle whose battery status has not delivered a
+                    # range, and is held back until that is known instead of being published first.
+                    if not vehicle.battery_range_seen:
+                        held_back_range = (status_range, captured_at, status_range_unit)
                 else:
                     self._update_range(vehicle, drive, status_range, captured_at, status_range_unit)
 
@@ -1454,7 +1455,6 @@ class Connector(BaseConnector):
                 else:
                     raise APIError("Missing carCapturedTimestamp on EV Charge summary")
 
-                battery_range_available: bool = False
                 if "batteryStatus" in charge_data and charge_data["batteryStatus"] is not None:
                     battery_status = charge_data["batteryStatus"]
                     if "carCapturedTimestamp" not in battery_status or battery_status["carCapturedTimestamp"] is None:
@@ -1471,16 +1471,15 @@ class Connector(BaseConnector):
                         and isinstance(cruising_range, dict)
                         and cruising_range.get("range") is not None
                         and cruising_range.get("engineType", "electric") == "electric"
+                        # a battery status that reports a failure is not a measurement: the last range stays instead
+                        and str(battery_status.get("status", "SUCCESS")).upper() == "SUCCESS"
                     ):
                         # The range the car and the myVW app show. The EV endpoints are metric (compare chargeRate), so
                         # this is km whatever unit the vehicle status uses.
-                        battery_range_available = True
-                        # VW sends placeholder numbers along with a failed status: keep the last good range then.
-                        if battery_status.get("status", "SUCCESS") == "SUCCESS":
-                            self._update_range(vehicle, vehicle.drives.drives["primary"], float(cruising_range["range"]), captured_at, Length.KM)
-                vehicle.battery_range_available = battery_range_available
-                if not battery_range_available and held_back_range is not None and "primary" in vehicle.drives.drives:
-                    # No range in the battery status after all: use the one from the vehicle status.
+                        self._update_range(vehicle, vehicle.drives.drives["primary"], float(cruising_range["range"]), captured_at, Length.KM)
+                        vehicle.battery_range_seen = True
+                if held_back_range is not None and not vehicle.battery_range_seen and "primary" in vehicle.drives.drives:
+                    # The battery status has not delivered a range for this vehicle: use the one from the vehicle status.
                     self._update_range(vehicle, vehicle.drives.drives["primary"], *held_back_range)
 
                 if "chargingStatus" in charge_data and charge_data["chargingStatus"] is not None:

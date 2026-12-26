@@ -77,10 +77,9 @@ class VolkswagenNAElectricVehicle(ElectricVehicle, VolkswagenNAVehicle):
     Represents a Volkswagen electric vehicle.
     """
 
-    # Whether the battery status is expected to report the remaining range. While it is, the range from the vehicle
-    # status is held back in its favour. Starts out True so that the lagging vehicle status range is never published
-    # first, and is cleared again whenever an update ends without a range from the battery status.
-    battery_range_available: bool = True
+    # Whether the battery status of the charge summary has delivered a range for this vehicle. From then on it is the
+    # only source of the range of a battery electric vehicle, and the range in the vehicle status is no longer used.
+    battery_range_seen: bool = False
 
     def __init__(
         self,
