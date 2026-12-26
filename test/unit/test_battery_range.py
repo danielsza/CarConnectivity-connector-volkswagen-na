@@ -59,14 +59,14 @@ VEHICLE_STATUS_COMBUSTION = dict(
 )
 
 CLIMATE_SUMMARY = {
-    "carCapturedTimestamp": 1798234959000,
+    "carCapturedTimestamp": 1798247336000,
     "climateSettings": {
-        "carCapturedTimestamp": 1798234959000,
+        "carCapturedTimestamp": 1798247336000,
         "climatizationWithoutExternalPower": True,
         "status": "SUCCESS",
-        "targetTemperature": {"measurementState": "valid", "temperature": 23.5, "unit": "celsius"},
+        "targetTemperature": {"measurementState": "valid", "temperature": 77.0, "unit": "fahrenheit"},
     },
-    "climateStatusReport": {"carCapturedTimestamp": 1798234959000, "climateStatusInd": "off", "remainingClimatizationTimeMin": 0, "status": "SUCCESS"},
+    "climateStatusReport": {"carCapturedTimestamp": 1798247336000, "climateStatusInd": "off", "remainingClimatizationTimeMin": 0, "status": "SUCCESS"},
 }
 
 CHARGE_SUMMARY = {
