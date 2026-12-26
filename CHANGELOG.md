@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file. See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.0.2](https://github.com/danielsza/CarConnectivity-connector-volkswagen-na/compare/v1.0.1...v1.0.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* keep the battery range of electric vehicles through interrupted updates ([a4272fd](https://github.com/danielsza/CarConnectivity-connector-volkswagen-na/commit/a4272fd3b473c90803b0534d2c91c5a29965f353))
+* read and write the climate target temperature in Celsius for Canadian accounts ([bd972aa](https://github.com/danielsza/CarConnectivity-connector-volkswagen-na/commit/bd972aa5369345ce562ab1514a9c09ca985de783))
+* take the range of electric vehicles from the battery status ([1b67e5d](https://github.com/danielsza/CarConnectivity-connector-volkswagen-na/commit/1b67e5d5d0f0a7a30b023eeeb91522fe0b1c0b49))
+
 ## [1.0.1](https://github.com/danielsza/CarConnectivity-connector-volkswagen-na/compare/v1.0.0...v1.0.1) (2026-10-08)
 
 
